@@ -153,6 +153,26 @@ public class TestRequestPartCountLimit extends TomcatBaseTest {
         Assert.assertEquals(response, "getParts=1", getField(response, "getParts"));
     }
 
+    /*
+     * CVE-2025-48988: maxPartCount bounds the total number of parts
+     * independently of maxParameterCount, so a connector with an unbounded
+     * parameter count is still protected against a request with an
+     * excessive number of parts.
+     */
+    @Test
+    public void testPartCountExceedsMaxPartCount() throws Exception {
+        StringBuilder body = new StringBuilder();
+        for (int i = 0; i < 6; i++) {
+            addFile(body, "f" + i);
+        }
+        endBody(body);
+
+        getTomcatInstance().getConnector().setMaxPartCount(5);
+        String response = doMultipartRequest(-1, null, toBytes(body));
+
+        assertRejected(response);
+    }
+
     private static void assertRejected(String response) {
         Assert.assertEquals(response, "getParts=IOException", getField(response, "getParts"));
         Assert.assertEquals(response, "cause=FileCountLimitExceededException",
